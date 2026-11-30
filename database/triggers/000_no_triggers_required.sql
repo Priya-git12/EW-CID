@@ -1,0 +1,9 @@
+-- Intentionally contains no trigger definitions.
+--
+-- Total_Kills_Registered is derived in v_confirmed_victim_attribution_counts;
+-- troop_strength is derived in v_unit_troop_strength. Neither is stored.
+-- No trigger is needed to maintain these values. Current Astra ownership is not
+-- derived until NULL end-day semantics are clear.
+--
+-- Revisit triggers only if a future approved design adds a derived value that
+-- must be stored and defines how inserts, updates and deletes keep it consistent.

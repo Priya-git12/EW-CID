@@ -18,7 +18,7 @@
 - Samanvitha L
 - Priyanka M Mundargi
 
-**Project Status:** Initial Development Phase
+**Project Status:** Stage 2 – PostgreSQL Implementation
 
 ---
 
@@ -164,167 +164,29 @@ Responsible for the three innovative features:
 
 ## 7. Core Relational Database Entities
 
-The initial database design consists of five primary entities.
+The five core entities remain WARRIOR, BATTLEFIELD_ENCOUNTER, DIVINE_ASTRA, VYUHA and AKSHOHINI_UNIT. Their proposed normalized relational design, including column types, nullability, keys and normalization review, is documented in [ARCHITECTURE.md](./ARCHITECTURE.md).
 
-### 7.1 Warriors_Master
+The design separates repeating or time-dependent information into supporting tables. In particular:
 
-Stores information about individual warriors.
+- Warrior aliases and warrior-to-warrior relationships are represented separately.
+- Encounter attackers, defenders, witnesses and astras are represented by junction tables; ordinary weapons use WEAPON and ENCOUNTER_WEAPONS.
+- Astra ownership is represented by ASTRA_OWNERSHIP_HISTORY with both Astra_ID and Warrior_ID. DIVINE_ASTRA does not also store Current_Owner_ID.
+- Recursive many-to-many Astra counter relationships are represented by ASTRA_COUNTER_RELATIONSHIPS, not a single counter-astra column.
+- Death records are represented by DEATH_ATTRIBUTIONS, which permits a nullable Killer_ID and multiple source-specific or disputed attributions.
+- Vyuha deployment details are represented separately from the VYUHA description.
+- AKSHOHINI_UNIT.Troop_Strength is a derived ER attribute (Chariots + Elephants + Horses + Infantry), not a stored PostgreSQL column.
 
-Proposed attributes:
-
-- Warrior_ID (Primary Key)
-- Full_Name
-- Alias
-- Clan_Dynasty
-- Faction_Side
-- Commander_Rank
-- Spiritual_Guru
-- Bow_Name
-- Charioteer_ID (Self-referencing Foreign Key)
-- Armor_Type
-- Standard_Emblem
-- Total_Kills_Registered
-- Mortality_Status
-- Death_Day_Number
-- Killer_ID (Self-referencing Foreign Key)
-- Boon_Protection
-
-### 7.2 Battlefield_Encounters
-
-Stores information about documented battlefield encounters.
-
-Proposed attributes:
-
-- Encounter_ID (Primary Key)
-- Day_Number
-- Attacker_ID
-- Defender_ID
-- Weapon_Used_ID
-- Strategic_Context
-- Combat_Outcome
-- Armor_Destroyed_Flag
-- Divine_Intervention_Flag
-- Intervening_Deity
-- Bystander_Witness_ID
-- Transcript_Doc_ID
-
-Additional junction tables may be introduced to represent encounters involving multiple attackers, defenders or witnesses.
-
-### 7.3 Divine_Astras_Inventory
-
-Stores information about divine weapons and their properties.
-
-Proposed attributes:
-
-- Astra_ID (Primary Key)
-- Astra_Name
-- Element_Type
-- Creator_Deity
-- Current_Owner_ID
-- Mantra_Required
-- Destructive_Scale_Level
-- Counter_Astra_ID (Self-referencing Foreign Key)
-- Max_Usage_Limit
-- Restriction_Condition
-- Active_Status
-
-### 7.4 Military_Vyuhas_Log
-
-Stores information about military formations used during the war.
-
-Proposed attributes:
-
-- Vyuha_ID (Primary Key)
-- Vyuha_Name
-- Formation_Shape
-- Designed_By_ID
-- Day_Used
-- Side_Deployed
-- Breach_Difficulty_Rating
-- Casualties_Inflicted
-- Successfully_Breached_Flag
-- Breached_By_ID
-
-### 7.5 Akshohini_Units
-
-Stores information about military units and their hierarchical organization.
-
-Proposed attributes:
-
-- Unit_ID (Primary Key)
-- Commander_ID
-- Side
-- Chariots_Count
-- Elephants_Count
-- Horses_Count
-- Infantry_Count
-- Starting_Strength
-- Surviving_Strength
-- Parent_Unit_ID (Self-referencing Foreign Key)
-- Unit_Tier
+The owner's supplied final ER specification is recorded in [ER_DIAGRAM.md](./ER_DIAGRAM.md) and is the Stage 2 implementation authority. The corresponding 19-table schema, indexes, views and integrity checks have been applied and smoke-tested against PostgreSQL 19.0.
 
 ---
 
 ## 8. Supporting Database Structures
 
-Additional tables will be designed to support normalization, data consistency and complex relationships.
+Supporting tables are WARRIOR_ALIASES, WARRIOR_RELATIONSHIPS, VYUHA_DEPLOYMENT, ASTRA_OWNERSHIP_HISTORY, ASTRA_COUNTER_RELATIONSHIPS, ENCOUNTER_ATTACKERS, ENCOUNTER_DEFENDERS, ENCOUNTER_WITNESSES, ENCOUNTER_ASTRAS, DEATH_ATTRIBUTIONS, SOURCES, FACT_SOURCES, WEAPON and ENCOUNTER_WEAPONS.
 
-Proposed supporting tables include:
+FACT_SOURCES uses Fact_Source_ID as its primary key and nullable entity-specific foreign keys. A CHECK constraint requires exactly one entity target, avoiding an unenforceable polymorphic Entity_Type/Entity_ID reference. Composite junction targets are linked through all columns of their composite keys.
 
-### 8.1 Sources
-
-Stores information about the textual references used in the project.
-
-Possible attributes:
-
-- Source_ID
-- Source_Name
-- Author_Editor
-- Publication_Details
-- Edition_Version
-- Source_Type
-
-### 8.2 Fact_Sources
-
-Connects individual database facts to their supporting textual references.
-
-Possible attributes:
-
-- Fact_Source_ID
-- Source_ID
-- Entity_Type
-- Entity_ID
-- Reference_Location
-- Supporting_Excerpt
-- Verification_Status
-
-### 8.3 Encounter_Attackers
-
-Represents multiple attackers involved in a battlefield encounter.
-
-### 8.4 Encounter_Defenders
-
-Represents multiple defenders involved in a battlefield encounter.
-
-### 8.5 Encounter_Witnesses
-
-Represents warriors or characters who witnessed a battlefield event.
-
-### 8.6 Warrior_Relationships
-
-Stores documented relationships between warriors, such as:
-
-- Guru and disciple.
-- Allies.
-- Rivals.
-- Family relationships.
-- Command relationships.
-
-### 8.7 Astra Ownership History
-
-May be introduced to maintain historical records of Astra ownership and transfers.
-
-The final relational schema will be determined after reviewing the ER diagram, resolving cardinalities and ensuring normalization.
+The complete data dictionary, PK/FK list, relationship cardinalities, normalization report and unresolved design decisions are in [ARCHITECTURE.md](./ARCHITECTURE.md). The final ER diagram remains authoritative; the project folder did not contain a diagram file during this review, and the separately supplied image was not legible enough to verify all labels.
 
 ---
 
@@ -465,13 +327,9 @@ The database will be analyzed and normalized up to Third Normal Form (3NF).
 
 ### Trigger Implementation
 
-Triggers will be used to maintain derived battlefield statistics.
+The current relational design does not require triggers: derived kill counts and troop strength are exposed through views rather than stored redundantly. Do not infer a single definitive killer from collective, disputed or uncertain attributions.
 
-For example:
-
-When a fatal encounter is registered, the system should update the relevant warrior's mortality status and the attacker's registered kill count.
-
-The trigger logic must correctly handle:
+If a future approved design stores derived values and adds triggers, the trigger logic must correctly handle:
 
 - New encounter insertion.
 - Encounter updates.
@@ -882,9 +740,9 @@ The following principles will guide the entire implementation.
 
 ## 18. Initial Project Status
 
-**Current Stage:** Repository and documentation setup.
+**Current Stage:** Stage 2 – PostgreSQL Database Implementation — complete. The `ewcid` database was created; all 19 tables, 40 indexes and four views were applied. The synthetic integrity test completed and rolled back, and installation verification reported zero missing tables and zero unexpected user triggers. No trigger is required by the approved design; derived statistics are provided by views. No epic seed data was inserted.
 
-**Next Milestone:** Finalization of the ER diagram and relational database schema.
+**Next Milestone:** Proceed to Stage 3 only after agreeing on its scope; resolve the outstanding design decisions in `docs/ARCHITECTURE.md` before deployment.
 
 **Implementation Priority:**
 
@@ -896,7 +754,7 @@ The following principles will guide the entire implementation.
 6. Three innovative features.
 7. Testing and final documentation.
 
-**Document Version:** 1.0
+**Document Version:** 1.3
 
 **Last Updated:** 30 November 2026
 
